@@ -1,4 +1,4 @@
-export type Actor={user:string;tenant:string;session:string;role:string;email:string}
+export type Actor={user:string;tenant:string;session:string;role:string;email:string;ready:boolean;permissions:string[];features:string[]}
 export type Me={actor:Actor;organizations:{id:string;name:string;role:string}[]}
 export type Row=Record<string,string>
 export type Report={totals:Row;series:Row[];activities:Row[]}
@@ -19,6 +19,7 @@ export async function api<T=unknown>(path:string,data?:unknown,method=data===und
     rotating??=fetch("/api/v1/auth/refresh",{method:"POST",headers}).finally(()=>{rotating=undefined})
     if((await rotating).ok)return api<T>(path,data,method,false)
   }
+  if(response.status===409&&path.startsWith("organizations"))throw new Error("Opération impossible. Vérifiez le nombre de places, les invitations et les accès existants.")
   if(response.status===412)throw new Error("Entreprise modifiée dans un autre onglet. Actualisez cette page.")
   if(!response.ok){
     if(response.status===401&&!path.startsWith("auth/"))window.dispatchEvent(new Event("expired"))

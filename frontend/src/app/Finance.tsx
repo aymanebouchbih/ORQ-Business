@@ -11,13 +11,13 @@ export default function Finance({actor,page}:{actor:Actor;page:string}){
  const [row,select]=useState<Row>({}),[key,identify]=useState("")
  const [start,from]=useState(day(-29)),[end,to]=useState(day()),[offset,step]=useState(0)
  const cache=useQueryClient(),dialog=useRef<HTMLDialogElement>(null)
- const can=["OWNER","ADMIN","ACCOUNTANT"].includes(actor.role)
+ const can=actor.permissions.includes("expenses.manage")
  const accounts=useList(actor,"treasury/accounts")
- const bills=useList(actor,"purchases/bills")
- const orders=useList(actor,"purchases",modal==="bill")
+ const bills=useList(actor,"purchases/bills",actor.features.includes("operations"))
+ const orders=useList(actor,"purchases",modal==="bill"&&actor.features.includes("operations"))
  const query="?start="+start+"&end="+end
  const valid=start&&end&&start<=end
- const report=useQuery({queryKey:[actor.tenant,"cash",start,end,offset],queryFn:()=>api<Summary>("reports/cash"+query+"&page="+offset),enabled:!!valid})
+ const report=useQuery({queryKey:[actor.tenant,"cash",page,start,end,offset],queryFn:()=>api<Summary>((page==="treasury"?"treasury/flows":"reports/cash")+query+"&page="+offset),enabled:!!valid})
  const data=report.data
  const issue=[accounts,bills,orders,report].find(q=>q.isError)
  function close(){set("");dialog.current?.close()}
@@ -46,14 +46,14 @@ export default function Finance({actor,page}:{actor:Actor;page:string}){
  <section className="panel"><h3>Échéances en cours</h3>
  {data&&<><div className="line"><span>Créances clients</span><b>{money(data.totals.owed)}</b></div><div className="line"><span>Dettes fournisseurs</span><b>{money(data.totals.debt)}</b></div></>}
  </section></div>
- <section className="panel"><div className="heading"><h3>Factures fournisseurs</h3>{can&&<button className="secondary" onClick={()=>show("bill")}><Plus/>Facture fournisseur</button>}</div>
+ {actor.features.includes("operations")&&<section className="panel"><div className="heading"><h3>Factures fournisseurs</h3>{can&&<button className="secondary" onClick={()=>show("bill")}><Plus/>Facture fournisseur</button>}</div>
  {bills.data?.length===0&&<p>Aucune facture enregistrée.</p>}
  {bills.data?.map(r=><div className="record" key={r.id}><div><b>{r.name} · {r.reference}</b><small>BC-{r.serial} · Échéance {date(r.due)}</small></div>
  <div>{money(r.amount)}<small>Reste {money(r.remaining)}</small></div>
  {r.remaining==="0.00"?<span className="pill">Payée</span>:can&&<div className="tools"><button onClick={()=>show("pay",r)}>Régler</button></div>}</div>)}
- </section></>}
+ </section>}</>}
  <div className="filters"><input aria-label="Début" type="date" value={start} onChange={e=>{from(e.target.value);step(0)}}/>au<input aria-label="Fin" type="date" value={end} onChange={e=>{to(e.target.value);step(0)}}/>
- {data&&["csv","pdf"].map(ext=><a className="secondary" key={ext} href={"/api/v1/reports/cash/"+ext+query} download><Download/>{ext.toUpperCase()}</a>)}</div>
+ {data&&actor.features.includes("reports")&&["csv","pdf"].map(ext=><a className="secondary" key={ext} href={"/api/v1/reports/cash/"+ext+query} download><Download/>{ext.toUpperCase()}</a>)}</div>
  {!valid&&<p role="alert">Période invalide.</p>}
  {report.isLoading&&<p>Chargement…</p>}
  {data&&<>

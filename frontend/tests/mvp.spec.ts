@@ -8,7 +8,7 @@ async function noOverflow(page:Page){
 test("Démo, affichage et navigation",async({page})=>{
  const errors:string[]=[]
  page.on("pageerror",e=>errors.push(e.message))
- await page.goto("/")
+ await page.goto("/login")
  const widths=[375,390,768,1024,1440,1920]
  for(const width of widths){
    await page.setViewportSize({width,height:900})
@@ -43,28 +43,34 @@ test("Démo, affichage et navigation",async({page})=>{
 
 test("Inscription, vérification Mailpit et vente",async({page,request})=>{
  const email=randomUUID()+"@example.test",password=randomUUID()
- await page.goto("/")
+ await page.goto("/login")
  await button(page,"Créer un compte").click()
  const fill=(name:string,value:string)=>page.locator('[name="'+name+'"]').fill(value)
  const save=()=>button(page,"Enregistrer").click()
- await fill("name","QA Studio")
+
  await fill("email",email)
  await fill("password",password)
  await button(page,"Créer un compte").click()
  await expect(page.getByRole("status")).toBeVisible({timeout:15000})
  const mail=process.env.MAILPIT_URL||"http://127.0.0.1:8025"
  async function follow(purpose:string){
-   const list=await (await request.get(mail+"/api/v1/search?query="+encodeURIComponent("to:"+email+" subject:"+purpose))).json()
+   const list=await (await request.get(mail+"/api/v1/search?query="+encodeURIComponent("to:"+email))).json()
    const detail=await (await request.get(mail+"/api/v1/message/"+list.messages[0].ID)).json()
    const code=detail.Text.split("#"+purpose+"=")[1].trim()
-   await page.goto("/#"+purpose+"="+code)
-   await page.reload()
+   await page.goto("/verify-email#"+purpose+"="+code)
  }
  await follow("verify")
  await button(page,"Vérifier mon adresse").click()
  await fill("email",email)
  await fill("password",password)
  await button(page,"Se connecter").click()
+ await fill("name","QA Studio")
+ await page.locator("[name=sector]").selectOption("Services")
+ await button(page,"Enregistrer et continuer").click()
+ await expect(button(page,"Ouvrir mon espace")).toBeVisible()
+ await page.reload()
+ await page.locator("[name=plan]").selectOption("pro")
+ await button(page,"Ouvrir mon espace").click()
  await button(page,"Clients").click()
  await button(page,"Nouveau client").click()
  await fill("name","Client QA")
@@ -99,7 +105,7 @@ test("Réinitialisation, invitation et droits de lecture",async({browser,request
  const headers={Origin:origin,"X-ORQ":"1"}
  const mail=process.env.MAILPIT_URL||"http://127.0.0.1:8025"
  async function token(email:string,purpose:string){
-   const list=await (await request.get(mail+"/api/v1/search?query="+encodeURIComponent("to:"+email+" subject:"+purpose))).json()
+   const list=await (await request.get(mail+"/api/v1/search?query="+encodeURIComponent("to:"+email))).json()
    const detail=await (await request.get(mail+"/api/v1/message/"+list.messages[0].ID)).json()
    return detail.Text.split("#"+purpose+"=")[1].trim()
  }
@@ -110,14 +116,42 @@ test("Réinitialisation, invitation et droits de lecture",async({browser,request
    expect((await post("auth/register",{name:"Test",email,password})).status()).toBe(200)
    expect((await post("auth/verify",{code:await token(email,"verify")})).status()).toBe(200)
    expect((await post("auth/login",{email,password})).status()).toBe(200)
+   expect((await post("organizations/onboarding",{name:"Test",sector:"Commerce",currency:"MAD",language:"fr",plan:"business",finish:true})).status()).toBe(200)
    return {ctx,post,email}
  }
  const owner=await register(),viewer=await register()
  const me=await (await owner.ctx.request.get("/api/v1/users/me")).json()
  expect((await owner.post("organizations/invite",{email:viewer.email,role:"VIEWER"})).status()).toBe(200)
+ const inbox=async (ctx:typeof viewer.ctx)=>await (await ctx.request.get("/api/v1/users/inbox")).json()
+ const original=await token(viewer.email,"invite")
+ const first=(await inbox(viewer.ctx))[0]
+ expect(first.status).toBe("En attente")
+ expect(first.hash).toBeUndefined()
+ expect(await inbox(owner.ctx)).toEqual([])
+ expect((await viewer.post("organizations/invite",{email:owner.email,role:"VIEWER"})).status()).toBe(200)
+ const emailCode=await token(owner.email,"invite")
+ const mailPage=await owner.ctx.newPage()
+ await mailPage.goto("/login#invite="+emailCode)
+ await mailPage.getByRole("button",{name:"Accepter",exact:true}).click()
+ await expect.poll(async()=> (await inbox(owner.ctx))[0].status).toBe("Acceptée")
+ await mailPage.close()
+ expect((await owner.post("organizations/"+me.actor.tenant+"/select",{})).status()).toBe(200)
+ expect((await owner.post("users/inbox/"+first.id+"/accept",{})).status()).toBe(404)
+ expect((await owner.post("organizations/invitations/"+first.id+"/cancel",{})).status()).toBe(200)
+ expect((await inbox(viewer.ctx))[0].status).toBe("Annulée")
+ expect((await viewer.post("organizations/join",{code:original})).status()).toBe(400)
+ expect((await owner.post("organizations/invite",{email:viewer.email,role:"VIEWER"})).status()).toBe(200)
  const code=await token(viewer.email,"invite")
  expect((await owner.post("organizations/join",{code})).status()).toBe(403)
- expect((await viewer.post("organizations/join",{code})).status()).toBe(200)
+ const recipient=await viewer.ctx.newPage()
+ recipient.on("dialog",d=>d.accept())
+ await recipient.goto("/app/inbox")
+ await expect(recipient.getByText("Invitations reçues")).toBeVisible()
+ await recipient.getByRole("button",{name:"Accepter",exact:true}).click()
+ await expect(recipient.getByRole("heading",{name:"Tableau de bord"})).toBeVisible()
+ expect((await inbox(viewer.ctx))[0].status).toBe("Acceptée")
+ expect((await viewer.post("organizations/join",{code})).status()).toBe(400)
+ await recipient.close()
  expect((await viewer.post("organizations/"+me.actor.tenant+"/select",{})).status()).toBe(200)
  expect((await viewer.post("customers",{name:"Interdit"})).status()).toBe(403)
  expect((await viewer.post("auth/forgot",{email:viewer.email})).status()).toBe(200)

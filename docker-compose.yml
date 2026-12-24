@@ -20,6 +20,11 @@ services:
       APP_ENV: ${APP_ENV:-development}
       AI_ENABLED: ${AI_ENABLED:-false}
       APP_URL: ${APP_URL:-http://localhost}
+      SMTP_FROM: ${SMTP_FROM:-noreply@orq.test}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-orqlocal}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
@@ -36,6 +41,7 @@ services:
   frontend:
     build: ./frontend
     environment:
+      APP_URL: ${APP_URL:-http://localhost}
       APP_ENV: ${APP_ENV:-development}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]

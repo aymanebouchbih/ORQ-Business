@@ -20,8 +20,8 @@ export default function Operations({actor,page}:{actor:Actor;page:string}){
  const [key,identify]=useState(""),[error,fail]=useState(""),[busy,wait]=useState(false)
  const [offset,step]=useState(0),[lines,line]=useState([0]),[filter,search]=useState("")
  const dialog=useRef<HTMLDialogElement>(null)
- const admin=["OWNER","ADMIN"].includes(actor.role)
- const can=admin||(page==="leads"?actor.role==="COMMERCIAL":actor.role==="INVENTORY"||(page==="suppliers"&&actor.role==="ACCOUNTANT"))
+
+ const can=page==="leads"?actor.permissions.includes(modal==="history"?"customers.update":"customers.create"):actor.permissions.includes("inventory.manage")
  const stock=page==="inventory",purchase=page==="purchases"
  const cache=useQueryClient()
  const main=useList(actor,page)
@@ -100,7 +100,7 @@ export default function Operations({actor,page}:{actor:Actor;page:string}){
  {modal==="leads"&&<><Field name="estimate" title="Montant estimé (MAD)" type="number"/>{follow}</>}
  {modal==="history"&&<><b>{row.name} · {money(row.estimate)}</b><p>{row.email}</p>
  {events.data?.map(r=><div key={r.id}>{r.note}<small>{date(r.created_at)} · {r.email}</small></div>)}
- {can&&row.stage!=="Converti"&&<><label>Étape<select name="stage" defaultValue={row.stage}>{stages.map(s=><option key={s}>{s}</option>)}</select></label>
+ {can&&row.stage!=="Converti"&&<><label>Étape<select name="stage" defaultValue={row.stage}>{stages.filter(s=>s!=="Converti"||actor.permissions.includes("customers.create")).map(s=><option key={s}>{s}</option>)}</select></label>
  <Field name="note" title="Interaction"/>{follow}</>}</>}
  {modal==="move"&&<><label>Opération<select name="kind" value={kind} onChange={e=>change(e.target.value)}>{["Entrée","Sortie","Transfert","Inventaire","Seuil"].map(s=><option key={s}>{s}</option>)}</select></label>
  {product}{warehouse}{kind==="Transfert"&&<Choice name="destination" title="Destination" items={depots.data}/>}

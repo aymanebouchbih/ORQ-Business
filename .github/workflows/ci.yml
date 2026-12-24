@@ -19,12 +19,18 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: mvn -B -f backend/pom.xml -Dapi.version=1.44 verify
-      - run: npm ci && npm run check && npx playwright install --with-deps chromium
+      - run: npm ci && npx next typegen && npm run check && npx playwright install --with-deps chromium
         working-directory: frontend
       - run: node infrastructure/scripts/init.mjs
-      - run: docker compose --profile dev-tools up -d --build --wait
+      - run: docker compose --profile dev-tools --profile documents --profile ai up -d --build --wait
+        env:
+          AI_ENABLED: 'true'
       - run: node infrastructure/scripts/health.mjs
       - run: npm test
         working-directory: frontend
-      - run: docker compose --profile dev-tools down
+        env:
+          TEST_AI: '1'
+          TEST_DOCUMENTS: '1'
+      - run: node infrastructure/scripts/restore-check.mjs
+      - run: docker compose --profile dev-tools --profile documents --profile ai down
         if: always()
