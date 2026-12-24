@@ -1,6 +1,7 @@
 # Suivi ORQ Business
 
 ## État local
+- Installation. Retrait du modèle d’environnement du dépôt. Initialisation directe du fichier local avec Node 22.
 - GitHub. Exclusions étendues aux variantes de fichiers d’environnement, clés privées et sauvegardes locales. Les migrations Flyway restent suivies.
 - Phase 1 validée. Dockerfiles multi-stage, Compose standard avec dev-tools, Nginx, PostgreSQL, Next.js et Spring Boot. Cinq services healthy, sonde HTTP vérifiée. Les premiers délais de téléchargement sont résolus.
 - Phase 2. Sessions opaques et rotation, BCrypt, inscription vérifiée, organisations multiples et rôles applicatifs. Contrôle du tenant et des droits en base. Administration plateforme et gestion fine des permissions à compléter.

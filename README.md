@@ -2,7 +2,7 @@
 Gestion commerciale des TPE et PME par ORQ SOLUTIONS. Projet en développement. Voir [suivi](docs/PROGRESS.md) et [architecture](docs/ARCHITECTURE.md).
 
 ## Installation locale
-Docker Desktop en mode Linux avec Compose v2 ou supérieur. Node 22 pour initialiser le secret, ou remplir POSTGRES_PASSWORD manuellement avec une valeur aléatoire forte. À la racine, sur une installation neuve uniquement, copier .env.example vers .env avec `Copy-Item .env.example .env` sous PowerShell ou `cp .env.example .env` sous Linux et macOS.
+Installer Docker Desktop en mode Linux avec Compose v2 ou supérieur et Node 22. Depuis la racine du projet, lancer les commandes ci-dessous. Le script crée le fichier local `.env` et génère les mots de passe PostgreSQL et MinIO manquants. Docker Compose fournit les autres valeurs par défaut.
 
 ```sh
 node infrastructure/scripts/init.mjs
