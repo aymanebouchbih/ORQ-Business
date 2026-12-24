@@ -53,6 +53,13 @@ class Security {
                         .stream().findFirst().ifPresent(a -> SecurityContextHolder.getContext()
                             .setAuthentication(new UsernamePasswordAuthenticationToken(a,null,List.of())));
                 }
+                var auth=SecurityContextHolder.getContext().getAuthentication();
+                String expected=req.getHeader("X-ORQ-Tenant");
+                if(expected!=null && auth!=null && auth.getPrincipal() instanceof Actor a
+                        && !a.tenant().toString().equals(expected)){
+                    res.setStatus(412);
+                    return;
+                }
                 next.doFilter(req,res);
             }
         };

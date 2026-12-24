@@ -37,6 +37,55 @@ class IdentityTest {
         return post("/api/v1/"+path).header("Origin","http://localhost").header("X-ORQ","1")
             .contentType("application/json").content(json);
     }
+    private UUID insert(String sql,Object... params){return db.queryForObject(sql+" returning id",UUID.class,params);}
+    @Test void receiptsAndStockAreAtomic() throws Exception {
+        UUID t=insert("insert into organizations(name) values('Depot')");
+        UUID other=insert("insert into organizations(name) values('Autre')");
+        UUID user=insert("insert into users(email,password_hash,verified) values('stock@orq.test','unused',true)");
+        db.update("insert into organization_members(tenant_id,user_id,role) values(?,?,'INVENTORY')",t,user);
+        String raw=UUID.randomUUID().toString();
+        db.update("insert into sessions(tenant_id,user_id,access_hash,refresh_hash) values(?,?,encode(sha256(?::bytea),'hex'),?)",t,user,raw,raw);
+        Cookie cookie=new Cookie("orq_access",raw);
+        UUID w=insert("insert into warehouses(tenant_id,name) values(?,'A')",t);
+        UUID v=insert("insert into warehouses(tenant_id,name) values(?,'B')",t);
+        UUID foreign=insert("insert into warehouses(tenant_id,name) values(?,'C')",other);
+        UUID s=insert("insert into suppliers(tenant_id,name) values(?,'F')",t);
+        UUID p=insert("insert into products(tenant_id,name,kind,price,tax,sku) values(?,'Test','Produit',10,20,'sku')",t);
+        String order="""
+           {"id":"%s","warehouse":"%s","supplier":"%s","expected":"2030-01-01","items":[{"product":"%s","quantity":10,"cost":5}]}
+           """.formatted(UUID.randomUUID(),w,s,p);
+        mvc.perform(send("purchases",order).cookie(cookie).header("X-ORQ-Tenant",other)).andExpect(status().isPreconditionFailed());
+        mvc.perform(send("purchases",order.replace(w.toString(),foreign.toString())).cookie(cookie)).andExpect(status().isNotFound());
+        mvc.perform(send("purchases",order).cookie(cookie)).andExpect(status().isOk());
+        UUID item=db.queryForObject("select id from purchase_order_items where tenant_id=?",UUID.class,t);
+        String path="purchases/items/"+item+"/receive";
+        String receipt="{\"quantity\":4,\"id\":\""+UUID.randomUUID()+"\"}";
+        mvc.perform(send(path,receipt).cookie(cookie)).andExpect(status().isOk());
+        mvc.perform(send(path,receipt).cookie(cookie)).andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/purchases").cookie(cookie)).andExpect(jsonPath("$[0].remaining").value("6.000"));
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            java.util.concurrent.Callable<Integer> request=()->mvc.perform(send(path,"{\"quantity\":6,\"id\":\""+UUID.randomUUID()+"\"}").cookie(cookie)).andReturn().getResponse().getStatus();
+            var first=pool.submit(request);
+            var second=pool.submit(request);
+            Assertions.assertEquals(Set.of(200,409),Set.of(first.get(),second.get()));
+        }
+        String move="""
+            {"id":"%s","kind":"Transfert","quantity":3,"warehouse":"%s","destination":"%s","product":"%s","reason":"Test"}
+            """.formatted(UUID.randomUUID(),w,v,p);
+        mvc.perform(send("inventory/movements",move.replace(v.toString(),foreign.toString())).cookie(cookie)).andExpect(status().isNotFound());
+        mvc.perform(send("inventory/movements",move).cookie(cookie)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/inventory").cookie(cookie)).andExpect(jsonPath("$[0].quantity").value("7.000")).andExpect(jsonPath("$[1].valuation").value("15.00"));
+        try(var pool=java.util.concurrent.Executors.newFixedThreadPool(2)){
+            java.util.concurrent.Callable<Integer> request=()->mvc.perform(send("inventory/movements","""
+               {"id":"%s","kind":"Sortie","quantity":6,"warehouse":"%s","product":"%s","reason":"Test"}
+               """.formatted(UUID.randomUUID(),w,p)).cookie(cookie)).andReturn().getResponse().getStatus();
+            var first=pool.submit(request);
+            var second=pool.submit(request);
+            Assertions.assertEquals(Set.of(200,409),Set.of(first.get(),second.get()));
+        }
+        Assertions.assertEquals(4,db.queryForObject("select count(*) from stock_movements where tenant_id=?",Integer.class,t));
+        Assertions.assertEquals(4,db.queryForObject("select sum(quantity) from stock_levels where tenant_id=?",Integer.class,t));
+    }
     @Test void isolationAndRotation() throws Exception {
         String body="{\"email\":\"owner@orq.test\",\"password\":\"test-only-password\",\"name\":\"Atlas\"}";
         mvc.perform(post("/api/v1/auth/register").contentType("application/json").content(body)).andExpect(status().isForbidden());

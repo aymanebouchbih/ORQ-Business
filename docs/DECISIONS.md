@@ -7,3 +7,4 @@ Sessions opaques hachées, rotation atomique, CSRF par origine exacte et en-têt
 - Découpler les indicateurs commerciaux des phases stocks et dépenses. Ne montrer que les métriques disponibles.
 - Démo amorcée dans le seul environnement development. Mot de passe aléatoire régénéré au démarrage. Les comptes et ventes de test sont fictifs.
 - Les dates des indicateurs utilisent Africa/Casablanca. L’interface actuelle est en français et les prix en MAD.
+Phase 5. Les stocks sont indépendants de la facturation commerciale. Les sorties sont explicites. Les rôles OWNER, ADMIN et INVENTORY gèrent les stocks. Le prospect est affecté au créateur. Une conversion est définitive. Le contexte entreprise de la page est comparé à la session via X-ORQ-Tenant.

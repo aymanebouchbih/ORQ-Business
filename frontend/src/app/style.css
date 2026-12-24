@@ -149,3 +149,19 @@ kbd,.filters>svg{display:none}
 input,select,textarea{font-size:16px}
 dialog{padding:18px}
 }
+
+.ops{justify-content:flex-end}
+.ops input{margin-right:auto}
+.tools button.primary{background:var(--brand);border-color:var(--brand);font-size:14px;padding:10px 16px}
+.tools button.primary:hover{background:var(--accent);color:white}
+.kanban{display:grid;grid-template-columns:repeat(5,minmax(160px,1fr));gap:12px;overflow-x:auto;padding:2px 0 12px}
+.kanban section{background:var(--tint);padding:12px;border-radius:15px;min-height:280px}
+.kanban h3{font-size:15px;padding:4px 2px}
+.kanban button{width:100%;text-align:left;align-items:stretch;flex-direction:column;padding:14px;gap:6px;margin-bottom:10px}
+.kanban button span{color:var(--accent)}
+@media(max-width:680px){
+ .kanban{grid-template-columns:100%}
+ .kanban section{min-height:0}
+ .tools.ops{justify-content:flex-start}
+ .tools.ops input{max-width:none}
+}

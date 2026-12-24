@@ -48,3 +48,15 @@ flowchart LR
  Facture --> Payée
 ```
 Le statut envoyé est déclaré manuellement. La conversion fixe une échéance à 30 jours. Prix et taux du catalogue sont figés par ligne. Le serveur arrondit le net remisé puis la TVA au centime HALF_UP. Le numéro est attribué sous verrou de l’organisation. Le paiement verrouille la facture, rejette le dépassement et possède un identifiant unique.
+
+## Achats et stocks
+```mermaid
+flowchart LR
+ Fournisseur --> Commande
+ Commande --> Lignes
+ Lignes --> Réception
+ Réception --> Mouvement
+ Mouvement --> Disponibilité
+ Disponibilité --> Alerte
+```
+Les quantités sont décimales à trois positions. La réception est partielle ou totale par ligne. Un verrou sur l’organisation sérialise les mouvements, le stock reste positif ou nul. L’identifiant unique du mouvement protège les réessais. Les transferts mettent à jour deux dépôts dans une transaction. La valorisation indicative utilise le dernier coût HT reçu pour le produit, tous dépôts de l’organisation confondus.

@@ -2,11 +2,13 @@ import {useEffect,useState,FormEvent,useRef} from "react"
 import {useQuery,useQueryClient} from "@tanstack/react-query"
 import {LayoutDashboard,Users,Package,FileText,ReceiptText,Wallet,Settings,Search,Plus,X,LogOut,PanelLeft,Moon,Sun,ArrowUpRight,Clock3,ChevronRight,Download,Building2,Menu,ChartNoAxesCombined,Banknote,CalendarDays} from "lucide-react"
 import {api,date,day,Me,message,money,Row,Report} from "./api"
+import Operations from "./Operations"
+import {Boxes,Truck,Store,ContactRound} from "lucide-react"
 import {Brand} from "./App"
 import Editor from "./Editor"
 
 const nav=[
- ["home","Tableau de bord",LayoutDashboard],["activity","Activités",Clock3],["customers","Clients",Users],["products","Catalogue",Package],["quotes","Devis",FileText],["invoices","Factures",ReceiptText],["payments","Paiements",Wallet],["settings","Paramètres",Settings]
+ ["home","Tableau de bord",LayoutDashboard],["activity","Activités",Clock3],["customers","Clients",Users],["products","Catalogue",Package],["quotes","Devis",FileText],["invoices","Factures",ReceiptText],["payments","Paiements",Wallet],["leads","Prospects",ContactRound],["inventory","Stocks",Boxes],["suppliers","Fournisseurs",Store],["purchases","Achats",Truck],["settings","Paramètres",Settings]
 ] as const
 const add:Record<string,string>={customers:"Nouveau client",products:"Nouvel article",quotes:"Nouveau devis",invoices:"Nouvelle facture",payments:"Encaisser",home:"Nouveau devis"}
 const empty:Row[]=[]
@@ -87,12 +89,12 @@ export default function Workspace({me,reload,logout,invite,dismiss}:Props){
  const title=nav.find(n=>n[0]===page)?.[1]
  const bills=invoices.data||empty
  const activity=<section className="panel"><h3>Activités récentes</h3>{!report?.activities.length&&<p>Aucune activité.</p>}{report?.activities.slice(0,page==="home"?5:20).map((r,i)=><div key={i} className="line"><Clock3/><span>{r.action}</span><small>{date(r.created_at)}</small></div>)}</section>
- return <div className={"shell "+(mini?"mini ":"")+(dark?"dark ":"")+(mobile?"opened":"")}>
+ return <div data-tenant={actor.tenant} className={"shell "+(mini?"mini ":"")+(dark?"dark ":"")+(mobile?"opened":"")}>
  {mobile&&<button aria-label="Fermer le menu" className="shade" onClick={()=>menu(false)}/>}
  <aside>
   <Brand/>
   <label className="org"><Building2/><select aria-label="Entreprise active" value={org.id} onChange={e=>run(async()=>{await api("organizations/"+e.target.value+"/select",{});await reload()})}>{organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
-  <nav>{nav.map(([key,label,Icon],i)=><div key={key}>{[0,2,7].includes(i)&&<small>{i===0?"Général":i===2?"Commercial":"Administration"}</small>}<button title={label} className={page===key?"active":""} onClick={()=>visit(key)}><Icon/><span>{label}</span></button></div>)}</nav>
+  <nav>{nav.map(([key,label,Icon],i)=><div key={key}>{[0,2,8,11].includes(i)&&<small>{i===0?"Général":i===2?"Commercial":i===8?"Opérations":"Administration"}</small>}<button title={label} className={page===key?"active":""} onClick={()=>visit(key)}><Icon/><span>{label}</span></button></div>)}</nav>
   <button className="profile" title="Mon compte" onClick={()=>visit("settings")}><b>{actor.email[0].toUpperCase()}</b><span>{actor.email}<small>{actor.role}</small></span></button>
  </aside>
  <div className="content">
@@ -121,6 +123,7 @@ export default function Workspace({me,reload,logout,invite,dismiss}:Props){
  {activity}</>}
  </>}
  {page==="activity"&&activity}
+ {["leads","inventory","suppliers","purchases"].includes(page)&&<Operations key={page} page={page} actor={actor}/>}
  {page==="settings"&&<>
  <section className="panel"><h3>{org.name}</h3><p>{actor.email} · {actor.role}</p><div className="tools"><button onClick={()=>show("organization")}>Créer une entreprise</button>{admin&&<><button onClick={()=>show("rename",org)}>Renommer</button><button onClick={()=>show("invite")}>Inviter</button></>}</div>
  {team.data?.map(r=><div className="line" key={r.email}><span>{r.email}</span>{r.role}</div>)}</section>
