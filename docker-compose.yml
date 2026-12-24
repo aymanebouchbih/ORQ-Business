@@ -18,8 +18,12 @@ services:
     environment:
       <<: *db
       APP_ENV: ${APP_ENV:-development}
+      AI_ENABLED: ${AI_ENABLED:-false}
       APP_URL: ${APP_URL:-http://localhost}
       SMTP_HOST: ${SMTP_HOST:-mailpit}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-orqlocal}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
       SMTP_PORT: ${SMTP_PORT:-1025}
     depends_on:
       postgres: {condition: service_healthy}
@@ -50,9 +54,30 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+  ai-service:
+    build: ./ai-service
+    profiles: [ai]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+  minio:
+    image: ${MINIO_IMAGE:-bitnamilegacy/minio:2025.7.23}
+    profiles: [documents]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-orqlocal}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-}
+    volumes: [documents:/bitnami/minio/data]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
   mailpit:
     image: axllent/mailpit:v1.27
     profiles: [dev-tools]
     ports: ["127.0.0.1:8025:8025"]
 volumes:
   data:
+  documents:

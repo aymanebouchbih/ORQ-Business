@@ -13,3 +13,4 @@ Aucun lancement production validé. Prévoir audit de sécurité, tests de resta
 ## Dernière validation
 Build Docker standard et contrôle TypeScript réussis. IdentityTest sur Testcontainers PostgreSQL : 1 test intégré réussi. Playwright Chrome : 3 scénarios réussis, dont invitation refusée au mauvais compte, lecture seule, réinitialisation à usage unique et révocation des sessions. Le traitement interne des erreurs conserve le code 403. Le workflow GitHub Actions est préparé, sans exécution distante.
 Phase 5 : API et écrans prospects, stocks, fournisseurs et achats validés. 2 tests Java dont concurrence et isolation, 1 parcours Playwright avec stocks aux six largeurs. Suite : trésorerie et dettes fournisseurs.
+Phase 6 : soldes, dettes fournisseurs, dépenses, rapports et exports testés. Documents : validation Java OK, intégration MinIO à confirmer. Phase 7 : classification déterministe uniquement.

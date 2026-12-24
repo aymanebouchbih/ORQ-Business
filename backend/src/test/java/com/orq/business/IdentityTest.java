@@ -86,6 +86,45 @@ class IdentityTest {
         Assertions.assertEquals(4,db.queryForObject("select count(*) from stock_movements where tenant_id=?",Integer.class,t));
         Assertions.assertEquals(4,db.queryForObject("select sum(quantity) from stock_levels where tenant_id=?",Integer.class,t));
     }
+    @Test void treasuryAndSupplierPayments() throws Exception {
+        UUID t=insert("insert into organizations(name) values('Finance')");
+        UUID u=insert("insert into users(email,password_hash,verified) values('finance@orq.test','unused',true)");
+        db.update("insert into organization_members(tenant_id,user_id,role) values(?,?,'ACCOUNTANT')",t,u);
+        String raw=UUID.randomUUID().toString();
+        db.update("insert into sessions(tenant_id,user_id,access_hash,refresh_hash) values(?,?,encode(sha256(?::bytea),'hex'),?)",t,u,raw,raw);
+        Cookie cookie=new Cookie("orq_access",raw);
+        UUID account=db.queryForObject("select id from treasury_accounts where tenant_id=?",UUID.class,t);
+        UUID supplier=insert("insert into suppliers(tenant_id,name) values(?,'Local')",t);
+        UUID warehouse=insert("insert into warehouses(tenant_id,name) values(?,'Depot')",t);
+        UUID order=insert("insert into purchase_orders(id,tenant_id,serial,supplier_id,warehouse_id,expected) values(gen_random_uuid(),?,1,?,?,current_date)",t,supplier,warehouse);
+        UUID bill=UUID.randomUUID();
+        String invoice="""
+          {"id":"%s","orderId":"%s","reference":"B-01","amount":"100.00","due":"2030-01-01"}
+          """.formatted(bill,order);
+        mvc.perform(send("purchases/bills",invoice).cookie(cookie)).andExpect(status().isOk());
+        String path="purchases/bills/"+bill+"/payments";
+        String pay="""
+          {"id":"%s","account":"%s","amount":"40","method":"Carte"}
+          """.formatted(UUID.randomUUID(),account);
+        mvc.perform(send(path,pay).cookie(cookie)).andExpect(status().isOk());
+        mvc.perform(send(path,pay).cookie(cookie)).andExpect(status().isConflict());
+        mvc.perform(send(path,pay.replace("\"40\"","\"90\"")).cookie(cookie)).andExpect(status().isConflict());
+        var today=java.time.LocalDate.now(java.time.ZoneId.of("Africa/Casablanca"));
+        String entry="""
+          {"id":"%s","account":"%s","label":"=test","amount":"12.25","kind":"Dépense","category":"Transport","booked":"%s","method":"Carte"}
+          """.formatted(UUID.randomUUID(),account,today);
+        mvc.perform(send("expenses",entry).cookie(cookie)).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/treasury/accounts").cookie(cookie)).andExpect(jsonPath("$[0].balance").value("-52.25"));
+        String query="?start="+today+"&end="+today;
+        mvc.perform(get("/api/v1/reports/cash"+query).cookie(cookie)).andExpect(jsonPath("$.totals.debt").value("60.00"))
+           .andExpect(jsonPath("$.totals.outgoing").value("52.25"));
+        var csv=mvc.perform(get("/api/v1/reports/cash/csv"+query).cookie(cookie)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        Assertions.assertTrue(csv.contains("'=test"));
+        var pdf=mvc.perform(get("/api/v1/reports/cash/pdf"+query).cookie(cookie)).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try(var doc=org.apache.pdfbox.Loader.loadPDF(pdf)){
+            Assertions.assertTrue(new org.apache.pdfbox.text.PDFTextStripper().getText(doc).contains("-12.25"));
+        }
+    }
     @Test void isolationAndRotation() throws Exception {
         String body="{\"email\":\"owner@orq.test\",\"password\":\"test-only-password\",\"name\":\"Atlas\"}";
         mvc.perform(post("/api/v1/auth/register").contentType("application/json").content(body)).andExpect(status().isForbidden());

@@ -165,3 +165,4 @@ dialog{padding:18px}
  .tools.ops{justify-content:flex-start}
  .tools.ops input{max-width:none}
 }
+.upload{display:flex;flex-wrap:wrap;align-items:end}.upload label{flex:1 1 190px}.upload input::file-selector-button{color:var(--accent);margin-right:10px;cursor:pointer}

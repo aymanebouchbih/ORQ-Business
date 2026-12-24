@@ -8,3 +8,4 @@ Sessions opaques hachées, rotation atomique, CSRF par origine exacte et en-têt
 - Démo amorcée dans le seul environnement development. Mot de passe aléatoire régénéré au démarrage. Les comptes et ventes de test sont fictifs.
 - Les dates des indicateurs utilisent Africa/Casablanca. L’interface actuelle est en français et les prix en MAD.
 Phase 5. Les stocks sont indépendants de la facturation commerciale. Les sorties sont explicites. Les rôles OWNER, ADMIN et INVENTORY gèrent les stocks. Le prospect est affecté au créateur. Une conversion est définitive. Le contexte entreprise de la page est comparé à la session via X-ORQ-Tenant.
+Le compte principal est créé automatiquement et reçoit les règlements clients. Les flux incluent les paiements fournisseurs, jamais le montant commandé seul. CSV protégé contre les formules. Les documents privés sont servis par le backend après filtrage tenant, taille limitée à 5 Mo. Profil MinIO optionnel de développement.

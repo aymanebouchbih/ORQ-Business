@@ -10,7 +10,11 @@ export async function api<T=unknown>(path:string,data?:unknown,method=data===und
   const tenant=document.querySelector<HTMLElement>("[data-tenant]")?.dataset.tenant
   const headers:Record<string,string>={"X-ORQ":"1","Content-Type":"application/json"}
   if(tenant&&path!=="users/me"&&!path.startsWith("auth/"))headers["X-ORQ-Tenant"]=tenant
-  const response=await fetch("/api/v1/"+path,{headers,method,body:JSON.stringify(data),cache:"no-store"})
+  if(data instanceof FormData)delete headers["Content-Type"]
+  const response=await fetch("/api/v1/"+path,{headers,method,body:data instanceof FormData?data:JSON.stringify(data),cache:"no-store"})
+  if(response.status===413)throw new Error("Fichier ou export trop volumineux.")
+  if(response.status===415)throw new Error("Le format du document ne correspond pas à son contenu.")
+  if(response.status===503&&path.startsWith("documents"))throw new Error("Stockage indisponible. Vérifiez le profil documents et le service MinIO.")
   if(response.status===401&&!path.startsWith("auth/")&&retry){
     rotating??=fetch("/api/v1/auth/refresh",{method:"POST",headers}).finally(()=>{rotating=undefined})
     if((await rotating).ok)return api<T>(path,data,method,false)
