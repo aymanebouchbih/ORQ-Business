@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+const base=process.env.APP_URL||'http://localhost';
+const result=await fetch(base+'/api/v1/health');
+assert.equal(result.status,200);
+assert.equal((await result.json()).status,'UP');
+const page=await fetch(base);
+assert.equal(page.status,200);
+assert.match(await page.text(),/ORQ Business/);
+assert.equal(page.headers.get('x-content-type-options'),'nosniff');
+console.log('ORQ Business OK');
