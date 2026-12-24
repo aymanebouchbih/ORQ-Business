@@ -1,0 +1,20 @@
+services:
+  backend:
+    image: eclipse-temurin:21-jre-alpine
+    build: !reset null
+    user: "10001"
+    volumes:
+      - ./backend/target/business-1.0.0.jar:/app/app.jar:ro
+    command: ["java","-jar","/app/app.jar"]
+  frontend:
+    image: node:22-alpine
+    build: !reset null
+    working_dir: /app
+    user: node
+    environment:
+      HOSTNAME: 0.0.0.0
+      NODE_ENV: production
+    volumes:
+      - ./frontend/.next/standalone:/app:ro
+      - ./frontend/.next/static:/app/.next/static:ro
+    command: ["node","server.js"]
