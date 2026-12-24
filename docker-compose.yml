@@ -31,6 +31,8 @@ services:
     stop_grace_period: 40s
   frontend:
     build: ./frontend
+    environment:
+      APP_ENV: ${APP_ENV:-development}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/"]
       interval: 8s

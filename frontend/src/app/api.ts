@@ -1,0 +1,23 @@
+export type Actor={user:string;tenant:string;session:string;role:string;email:string}
+export type Me={actor:Actor;organizations:{id:string;name:string;role:string}[]}
+export type Row=Record<string,string>
+export type Report={totals:Row;series:Row[];activities:Row[]}
+export const money=(s:string)=>s.split(".")[0].replace(/\B(?=(\d{3})+(?!\d))/g," ")+","+(s.split(".")[1]||"00")+" MAD"
+export const date=(s:string)=>new Date(s).toLocaleDateString("fr-FR",{timeZone:"Africa/Casablanca"})
+export const day=(offset=0)=>new Date(Date.now()+offset*86400000).toLocaleDateString("sv-SE",{timeZone:"Africa/Casablanca"})
+let rotating:Promise<Response>|undefined
+export async function api<T=unknown>(path:string,data?:unknown,method=data===undefined?"GET":"POST",retry=true):Promise<T>{
+  const headers={"X-ORQ":"1","Content-Type":"application/json"}
+  const response=await fetch("/api/v1/"+path,{headers,method,body:JSON.stringify(data),cache:"no-store"})
+  if(response.status===401&&!path.startsWith("auth/")&&retry){
+    rotating??=fetch("/api/v1/auth/refresh",{method:"POST",headers}).finally(()=>{rotating=undefined})
+    if((await rotating).ok)return api<T>(path,data,method,false)
+  }
+  if(!response.ok){
+    if(response.status===401&&!path.startsWith("auth/"))window.dispatchEvent(new Event("expired"))
+    throw new Error(({400:"Vérifiez les champs et la validité du lien.",401:"Identifiants incorrects ou adresse non vérifiée.",403:"Accès refusé.",404:"Élément introuvable.",409:"Conflit de données. Vérifiez le montant, le statut ou les doublons.",429:"Trop de tentatives. Réessayez dans une minute.",503:"E-mail indisponible. Vérifiez le service SMTP."} as Record<number,string>)[response.status]||"Le service est indisponible.")
+  }
+  const body=await response.text()
+  return (body?JSON.parse(body):undefined) as T
+}
+export function message(e:unknown){return e instanceof TypeError?"Connexion interrompue. Réessayez.":e instanceof Error?e.message:"Une erreur est survenue."}
