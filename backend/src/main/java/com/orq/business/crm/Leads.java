@@ -44,7 +44,7 @@ class Leads {
     }
     @PostMapping
     UUID add(@AuthenticationPrincipal Actor a,@Valid @RequestBody Lead l){
-        a.require("COMMERCIAL");
+        a.check("customers.create");
         UUID id=db.queryForObject("""
           insert into leads(tenant_id,name,email,estimate,next_action,follow_up,owner_id) values(?,?,?,?,?,?,?) returning id
           """,UUID.class,a.tenant(),l.name.strip(),l.email,l.estimate,l.nextAction,l.followUp,a.user());
@@ -53,7 +53,8 @@ class Leads {
     }
     @PostMapping("/{id}")
     void update(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@Valid @RequestBody Update u){
-        a.require("COMMERCIAL");
+        a.check("customers.update");
+        if("Converti".equals(u.stage))a.check("customers.create");
         var lead=db.queryForList("select name,email,stage from leads where tenant_id=? and id=? for update",a.tenant(),id)
             .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
         if("Converti".equals(lead.get("stage")))throw new ResponseStatusException(CONFLICT);

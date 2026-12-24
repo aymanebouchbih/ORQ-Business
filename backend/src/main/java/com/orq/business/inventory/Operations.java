@@ -34,7 +34,7 @@ class Operations {
                 @NotBlank @Size(max=300) String reason){}
 
     private UUID lock(Actor a){
-        a.require("INVENTORY");
+        a.check("inventory.manage");
         return db.queryForObject("select id from organizations where id=? for update",UUID.class,a.tenant());
     }
     private void log(Actor a,String action){
@@ -52,7 +52,7 @@ class Operations {
     }
     @PostMapping("/warehouses")
     UUID create(@AuthenticationPrincipal Actor a,@Valid @RequestBody Warehouse w){
-        a.require("INVENTORY");
+        a.check("inventory.manage");
         log(a,"Dépôt créé · "+w.name);
         return db.queryForObject("insert into warehouses(tenant_id,name) values(?,?) returning id",UUID.class,a.tenant(),w.name.strip());
     }
@@ -62,14 +62,14 @@ class Operations {
     }
     @PostMapping("/suppliers")
     UUID add(@AuthenticationPrincipal Actor a,@Valid @RequestBody Supplier s){
-        a.require("INVENTORY","ACCOUNTANT");
+        a.check("inventory.manage");
         log(a,"Fournisseur créé · "+s.name);
         return db.queryForObject("insert into suppliers(tenant_id,name,email,phone,address) values(?,?,?,?,?) returning id",
             UUID.class,a.tenant(),s.name.strip(),s.email,s.phone,s.address);
     }
     @PutMapping("/suppliers/{id}")
     void edit(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@Valid @RequestBody Supplier s){
-        a.require("INVENTORY","ACCOUNTANT");
+        a.check("inventory.manage");
         if(db.update("update suppliers set name=?,email=?,phone=?,address=?,updated_at=now() where tenant_id=? and id=?",
             s.name.strip(),s.email,s.phone,s.address,a.tenant(),id)!=1)throw new ResponseStatusException(NOT_FOUND);
         log(a,"Fournisseur modifié · "+s.name);

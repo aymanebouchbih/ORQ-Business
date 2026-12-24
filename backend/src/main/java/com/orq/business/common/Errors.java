@@ -9,4 +9,8 @@ class Errors {
     @ExceptionHandler({DataIntegrityViolationException.class,EmptyResultDataAccessException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     void conflict() {}
+    @ExceptionHandler({org.springframework.web.bind.MethodArgumentNotValidException.class,
+        org.springframework.http.converter.HttpMessageNotReadableException.class})
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    void invalidInput() {}
 }

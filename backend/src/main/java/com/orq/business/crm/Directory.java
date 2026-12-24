@@ -38,7 +38,7 @@ class Directory {
     }
     @PostMapping("/customers")
     UUID customer(@AuthenticationPrincipal Actor a,@Valid @RequestBody Customer c){
-        a.require("COMMERCIAL");
+        a.check("customers.create");
         UUID id=UUID.randomUUID();
         changed(a,db.update("insert into customers(tenant_id,id,name,email,phone,ice,notes) values(?,?,?,?,?,?,?)",
             a.tenant(),id,c.name,c.email,c.phone,c.ice,c.notes),"Client créé · "+c.name);
@@ -46,13 +46,13 @@ class Directory {
     }
     @PutMapping("/customers/{id}")
     void edit(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@Valid @RequestBody Customer c){
-        a.require("COMMERCIAL");
+        a.check("customers.update");
         changed(a,db.update("update customers set name=?,email=?,phone=?,ice=?,notes=?,updated_at=now() where tenant_id=? and id=?",
             c.name,c.email,c.phone,c.ice,c.notes,a.tenant(),id),"Client modifié · "+c.name);
     }
     @PostMapping("/products")
     UUID product(@AuthenticationPrincipal Actor a,@Valid @RequestBody Product p){
-        a.require("COMMERCIAL","INVENTORY");
+        a.check("products.manage");
         UUID id=UUID.randomUUID();
         changed(a,db.update("insert into products(tenant_id,id,name,sku,kind,price,tax) values(?,?,?,?,?,?,?)",
             a.tenant(),id,p.name,p.sku,p.kind,p.price,p.tax),"Catalogue · "+p.name);
@@ -60,13 +60,13 @@ class Directory {
     }
     @PutMapping("/products/{id}")
     void editProduct(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@Valid @RequestBody Product p){
-        a.require("COMMERCIAL","INVENTORY");
+        a.check("products.manage");
         changed(a,db.update("update products set name=?,sku=?,kind=?,price=?,tax=?,updated_at=now() where tenant_id=? and id=?",
             p.name,p.sku,p.kind,p.price,p.tax,a.tenant(),id),"Catalogue modifié · "+p.name);
     }
     @PostMapping("/{type:customers|products}/{id}/archive")
     void archive(@AuthenticationPrincipal Actor a,@PathVariable String type,@PathVariable UUID id,@RequestParam boolean value){
-        if(type.equals("products")) a.require("COMMERCIAL","INVENTORY"); else a.require("COMMERCIAL");
+        a.check(type.equals("products")?"products.manage":"customers.delete");
         changed(a,db.update("update "+type+" set archived=?,updated_at=now() where tenant_id=? and id=?",value,a.tenant(),id),
             (value?"Archivage · ":"Restauration · ")+id);
     }

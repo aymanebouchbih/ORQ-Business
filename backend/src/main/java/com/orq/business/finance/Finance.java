@@ -46,13 +46,13 @@ class Finance {
     }
     @PostMapping("/treasury/accounts")
     void account(@AuthenticationPrincipal Actor a,@Valid @RequestBody Account input){
-        a.require("ACCOUNTANT");
+        a.check("expenses.manage");
         db.update("insert into treasury_accounts(tenant_id,name,opening) values(?,?,?)",a.tenant(),input.name.strip(),input.opening);
         log(a,"Compte créé · "+input.name);
     }
     @PostMapping("/expenses")
     void entry(@AuthenticationPrincipal Actor a,@Valid @RequestBody Entry e){
-        a.require("ACCOUNTANT");
+        a.check("expenses.manage");
         if(e.booked.isAfter(LocalDate.now(ZoneId.of("Africa/Casablanca"))))throw new ResponseStatusException(BAD_REQUEST);
         db.update("""
            insert into expenses(id,tenant_id,account_id,kind,label,category,booked,amount,method,actor)
@@ -71,7 +71,7 @@ class Finance {
     }
     @PostMapping("/purchases/bills")
     void addBill(@AuthenticationPrincipal Actor a,@Valid @RequestBody Bill b){
-        a.require("ACCOUNTANT");
+        a.check("expenses.manage");
         if(db.update("""
            insert into supplier_bills(id,tenant_id,order_id,supplier_id,reference,due,amount)
            select ?,tenant_id,id,supplier_id,?,?,? from purchase_orders where tenant_id=? and id=?
@@ -80,7 +80,7 @@ class Finance {
     }
     @PostMapping("/purchases/bills/{id}/payments")
     void pay(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@Valid @RequestBody Pay p){
-        a.require("ACCOUNTANT");
+        a.check("expenses.manage");
         if(db.update("""
            update supplier_bills set paid=paid+?,updated_at=now() where tenant_id=? and id=? and paid+?<=amount
            """,p.amount,a.tenant(),id,p.amount)!=1)throw new ResponseStatusException(CONFLICT);
@@ -96,7 +96,7 @@ class Finance {
           where f.tenant_id=? and f.booked between ? and ? order by f.booked desc,f.created_at desc,f.id limit ? offset ?
           """,a.tenant(),start,end,limit,offset);
     }
-    @GetMapping("/reports/cash")
+    @GetMapping({"/reports/cash","/treasury/flows"})
     Object report(@AuthenticationPrincipal Actor a,@RequestParam LocalDate start,@RequestParam LocalDate end,
                   @RequestParam(defaultValue="0") int page){
         if(page<0||page>100000) throw new ResponseStatusException(BAD_REQUEST);
@@ -118,7 +118,7 @@ class Finance {
            and (created_at at time zone 'Africa/Casablanca')::date between ? and ?
            group by customer_id,customer_name order by sum(net) desc limit 5
            """,a.tenant(),start,end);
-        return Map.of("totals",totals,"categories",categories,"customers",top,"rows",rows);
+        return Map.of("totals",totals,"categories",a.features().contains("reports")?categories:List.of(),"customers",a.features().contains("reports")?top:List.of(),"rows",rows);
     }
     @GetMapping("/reports/cash/{format:csv|pdf}")
     ResponseEntity<byte[]> export(@AuthenticationPrincipal Actor a,@RequestParam LocalDate start,@RequestParam LocalDate end,

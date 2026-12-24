@@ -23,7 +23,7 @@ import org.springframework.transaction.support.*;
 @RestController
 @RequestMapping("/api/v1/documents")
 @Transactional
-class Documents {
+public class Documents {
     private static final String BUCKET="orq-private";
     private final JdbcTemplate db;
     private final MinioClient storage;
@@ -91,9 +91,12 @@ class Documents {
     }
     @GetMapping("/{id}")
     ResponseEntity<byte[]> download(@AuthenticationPrincipal Actor a,@PathVariable UUID id){
-        var doc=db.queryForList("select name,mime,size_bytes from documents where tenant_id=? and id=?",a.tenant(),id)
+        return privateDownload(a.tenant(),id);
+    }
+    public ResponseEntity<byte[]> privateDownload(UUID tenant,UUID id){
+        var doc=db.queryForList("select name,mime,size_bytes from documents where tenant_id=? and id=?",tenant,id)
             .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
-        try(var in=storage.getObject(GetObjectArgs.builder().bucket(BUCKET).object(a.tenant()+"/"+id).build())){
+        try(var in=storage.getObject(GetObjectArgs.builder().bucket(BUCKET).object(tenant+"/"+id).build())){
             byte[] bytes=in.readNBytes(5242881);
             if(bytes.length!=(Integer)doc.get("size_bytes"))throw new IOException();
             return ResponseEntity.ok().contentType(MediaType.parseMediaType((String)doc.get("mime")))

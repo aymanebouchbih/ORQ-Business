@@ -45,7 +45,7 @@ class Sales {
     private String kind(String type){return type.equals("quotes")?"DEV":"FAC";}
     @PostMapping("/{type:quotes|invoices}")
     UUID create(@AuthenticationPrincipal Actor a,@PathVariable String type,@Valid @RequestBody Order order){
-        a.require("COMMERCIAL","ACCOUNTANT");
+        a.check("invoices.create");
         String kind=kind(type);
         int seq=next(a,kind);
         var client=one("""
@@ -77,7 +77,8 @@ class Sales {
     }
     @PostMapping("/quotes/{id}/{action:send|accept|reject|convert}")
     UUID transition(@AuthenticationPrincipal Actor a,@PathVariable UUID id,@PathVariable String action) {
-        a.require("COMMERCIAL","ACCOUNTANT");
+        a.check("invoices.update");
+        if(action.equals("convert"))a.check("invoices.create");
         var r=one("""
           select serial,status,due < (now() at time zone 'Africa/Casablanca')::date expired
           from sales where tenant_id=? and id=? and kind='DEV' for update
@@ -105,7 +106,7 @@ class Sales {
     }
     @PostMapping("/payments")
     void pay(@AuthenticationPrincipal Actor a,@Valid @RequestBody Payment p){
-        a.require("ACCOUNTANT","COMMERCIAL");
+        a.check("payments.manage");
         var sale=one("select serial,total-paid balance from sales where tenant_id=? and id=? and kind='FAC' for update",a.tenant(),p.sale);
         if(p.amount.compareTo((BigDecimal)sale.get("balance"))>0) throw new ResponseStatusException(CONFLICT);
         db.update("insert into payments(id,tenant_id,sale_id,amount,method) values(?,?,?,?,?)",p.id,a.tenant(),p.sale,p.amount,p.method);
