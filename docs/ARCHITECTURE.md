@@ -8,3 +8,43 @@ flowchart LR
  Spring -. SMTP local .-> Mailpit
 ```
 Monolithe modulaire Java. Une origine HTTP, services internes sans port publié. Flyway possède le schéma.
+
+## Accès
+```mermaid
+sequenceDiagram
+ Navigateur->>Spring: Inscription avec organisation
+ Spring->>Mailpit: Lien à usage unique
+ Navigateur->>Spring: Vérification puis connexion
+ Spring-->>Navigateur: Cookies HttpOnly
+ Navigateur->>Spring: Requête API
+ Spring->>PostgreSQL: Session, membre, rôle et tenant
+ Spring-->>Navigateur: Données autorisées
+ Navigateur->>Spring: Renouvellement après expiration
+ Spring->>PostgreSQL: Rotation atomique
+```
+
+## Données
+```mermaid
+erDiagram
+ users ||--o{ organization_members : appartient
+ organizations ||--o{ organization_members : regroupe
+ organization_members ||--o{ sessions : autorise
+ organizations ||--o{ customers : gere
+ organizations ||--o{ products : propose
+ customers ||--o{ sales : recoit
+ sales ||--|{ sale_items : contient
+ products ||--o{ sale_items : reference
+ sales ||--o{ payments : encaisse
+```
+
+## Vente
+```mermaid
+flowchart LR
+ Brouillon --> Envoyé
+ Envoyé --> Accepté
+ Envoyé --> Refusé
+ Accepté --> Converti --> Facture
+ Facture --> Partielle --> Payée
+ Facture --> Payée
+```
+Le statut envoyé est déclaré manuellement. La conversion fixe une échéance à 30 jours. Prix et taux du catalogue sont figés par ligne. Le serveur arrondit le net remisé puis la TVA au centime HALF_UP. Le numéro est attribué sous verrou de l’organisation. Le paiement verrouille la facture, rejette le dépassement et possède un identifiant unique.

@@ -63,7 +63,8 @@ class Security {
             .addFilterBefore(sessions,AnonymousAuthenticationFilter.class)
             .exceptionHandling(e->e.authenticationEntryPoint((r,s,x)->s.setStatus(401))
                 .accessDeniedHandler((r,s,x)->s.setStatus(403)))
-            .authorizeHttpRequests(a->a.requestMatchers("/api/v1/health","/api/v1/auth/**").permitAll()
+            .authorizeHttpRequests(a->a.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                .requestMatchers("/api/v1/health","/api/v1/auth/**").permitAll()
                 .anyRequest().authenticated()).build();
     }
 }
